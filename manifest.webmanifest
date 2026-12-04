@@ -1,0 +1,1 @@
+{"name": "Slumplabbet", "short_name": "Slumplabbet", "start_url": "./", "display": "standalone", "background_color": "#eef4f3", "theme_color": "#1f5f6b", "lang": "sv", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]}

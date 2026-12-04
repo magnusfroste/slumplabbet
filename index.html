@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Slumplabbet – sannolikhet i experiment</title>
+  <meta name="description" content="Sannolikhet för åk 7–9: simulera tusentals kast, se relativ frekvens närma sig sannolikheten, räkna med två tärningar och träddiagram och avgör om ett spel är rättvist.">
+  <meta name="skolappar:version" content="1.0.0">
+  <meta name="skolappar:updated" content="2026-12-04">
+  <meta name="theme-color" content="#1f5f6b">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <!-- Skolappar's snippet: anonymous counts of how the app is used, for its maker. Remove the line to opt out. -->
+  <script src="https://www.skolappar.org/kotten.js" defer></script>
+</head>
+<body>
+  <main id="app" class="app">
+    <!-- Top left is Kotten's (Skolappar's home button): the bar starts to the right of it (style.css, .bar) -->
+    <header class="bar">
+      <button class="back" id="back" type="button" hidden aria-label="Tillbaka till stationerna">‹ Stationer</button>
+      <span class="score" id="score" aria-live="polite">⭐ 0</span>
+      <button class="icon" id="sound" type="button" aria-label="Ljud på" aria-pressed="true">🔊</button>
+    </header>
+
+    <section class="screen" id="home">
+      <h1>Slumplabbet</h1>
+      <p class="lead">Slumpen går inte att förutsäga – en gång. Tusen gånger går den att räkna på.</p>
+      <div class="stations">
+        <button class="station" data-go="line" type="button"><span class="emoji" aria-hidden="true">📏</span><b>Sannolikhetslinjen</b><small>från omöjligt till säkert – bråk, decimal, procent</small><i id="star-line"></i></button>
+        <button class="station" data-go="hidden" type="button"><span class="emoji" aria-hidden="true">🔍</span><b>Den hemliga påsen</b><small>simulera tusentals försök och avslöja innehållet</small><i id="star-hidden"></i></button>
+        <button class="station" data-go="dice" type="button"><span class="emoji" aria-hidden="true">🎲</span><b>Två tärningar</b><small>36 utfall i en tabell – markera och räkna</small><i id="star-dice"></i></button>
+        <button class="station" data-go="tree" type="button"><span class="emoji" aria-hidden="true">🌳</span><b>Träddiagrammet</b><small>två steg i rad: multiplicera och addera</small><i id="star-tree"></i></button>
+        <button class="station" data-go="fair" type="button"><span class="emoji" aria-hidden="true">⚖️</span><b>Rättvist spel?</b><small>spela 100 omgångar, räkna sedan efter</small><i id="star-fair"></i></button>
+        <button class="station" data-go="streak" type="button"><span class="emoji" aria-hidden="true">🔁</span><b>Slumpen minns inget</b><small>spelarens misstag – testa det själv</small><i id="star-streak"></i></button>
+        <button class="station" data-go="quiz" type="button"><span class="emoji" aria-hidden="true">📝</span><b>Slutprovet</b><small>åtta blandade frågor med förklaring</small><i id="star-quiz"></i></button>
+      </div>
+      <div class="row"><button class="secondary" data-go="info" type="button">Till läraren</button></div>
+      <p class="fine">Gratis, utan konto och utan reklam. Ingenting om dig lämnar enheten.</p>
+    </section>
+
+    <!-- Station 1: drag a marker to the probability on a 0–1 line -->
+    <section class="screen" id="line" hidden>
+      <h2>Sannolikhetslinjen <span class="count" id="line-count"></span></h2>
+      <p class="question" id="line-q"></p>
+      <div class="duo">
+      <div class="pic" id="line-pic"></div>
+      <div class="card">
+        <svg id="line-svg" class="probline" viewBox="0 0 400 120" role="slider" tabindex="0" aria-label="Sannolikhet från 0 till 1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.5"></svg>
+        <div class="row center">
+          <button class="icon" id="line-minus" type="button" aria-label="Minska med en hundradel">−</button>
+          <span class="readout" id="line-val"></span>
+          <button class="icon" id="line-plus" type="button" aria-label="Öka med en hundradel">+</button>
+        </div>
+      </div>
+      </div>
+      <p class="feedback" id="line-fb" aria-live="assertive"></p>
+      <div class="row"><button class="primary" id="line-ok" type="button">Lås svaret</button><button class="primary" id="line-next" type="button" hidden>Nästa</button></div>
+      <div id="line-done"></div>
+    </section>
+
+    <!-- Station 2: a hidden bag/wheel/die; simulate and estimate -->
+    <section class="screen" id="hidden" hidden>
+      <h2>Den hemliga påsen <span class="count" id="hid-count"></span></h2>
+      <p class="question" id="hid-q"></p>
+      <div class="card">
+        <canvas id="hid-chart" class="chart" aria-label="Diagram: relativ frekvens efter antal försök"></canvas>
+        <p class="readout small" id="hid-read"></p>
+        <p class="strip" id="hid-strip" aria-label="De senaste utfallen"></p>
+        <div class="row center">
+          <button class="secondary" id="hid-1" type="button">+1</button>
+          <button class="secondary" id="hid-10" type="button">+10</button>
+          <button class="secondary" id="hid-100" type="button">+100</button>
+          <button class="secondary" id="hid-1000" type="button">+1 000</button>
+        </div>
+      </div>
+      <p class="task" id="hid-ask"></p>
+      <div class="choices" id="hid-choices"></div>
+      <p class="feedback" id="hid-fb" aria-live="assertive"></p>
+      <div class="row"><button class="primary" id="hid-next" type="button" hidden>Nästa</button></div>
+      <div id="hid-done"></div>
+    </section>
+
+    <!-- Station 3: the 36 outcomes of two dice -->
+    <section class="screen" id="dice" hidden>
+      <h2>Två tärningar <span class="count" id="dice-count"></span></h2>
+      <p class="question" id="dice-q"></p>
+      <div class="gridwrap"><div class="dicegrid" id="dice-grid" role="group" aria-label="Alla 36 utfall med två tärningar"></div></div>
+      <p class="readout small" id="dice-sel"></p>
+      <p class="feedback" id="dice-fb" aria-live="assertive"></p>
+      <div class="row"><button class="primary" id="dice-ok" type="button">Kontrollera</button><button class="secondary" id="dice-clear" type="button">Rensa</button><button class="primary" id="dice-next" type="button" hidden>Nästa</button></div>
+      <div id="dice-done"></div>
+    </section>
+
+    <!-- Station 4: tree diagrams -->
+    <section class="screen" id="tree" hidden>
+      <h2>Träddiagrammet <span class="count" id="tree-count"></span></h2>
+      <p class="question" id="tree-q"></p>
+      <div class="card"><svg id="tree-svg" class="treesvg" viewBox="0 0 400 300" role="group" aria-label="Träddiagram"></svg></div>
+      <p class="task" id="tree-ask"></p>
+      <div class="row" id="tree-row"><button class="primary" id="tree-ok" type="button">Kontrollera grenarna</button></div>
+      <div class="choices" id="tree-choices"></div>
+      <p class="feedback" id="tree-fb" aria-live="assertive"></p>
+      <div class="row"><button class="primary" id="tree-next" type="button" hidden>Nästa</button></div>
+      <div id="tree-done"></div>
+    </section>
+
+    <!-- Station 5: is the game fair? -->
+    <section class="screen" id="fair" hidden>
+      <h2>Rättvist spel? <span class="count" id="fair-count"></span></h2>
+      <p class="question" id="fair-q"></p>
+      <div class="card">
+        <div class="bars" id="fair-bars"></div>
+        <p class="readout small" id="fair-read"></p>
+        <div class="row center">
+          <button class="secondary" id="fair-10" type="button">Spela 10 omgångar</button>
+          <button class="secondary" id="fair-100" type="button">Spela 100</button>
+        </div>
+      </div>
+      <p class="task">Vad säger du?</p>
+      <div class="choices" id="fair-choices"></div>
+      <p class="feedback" id="fair-fb" aria-live="assertive"></p>
+      <div class="row"><button class="primary" id="fair-next" type="button" hidden>Nästa</button></div>
+      <div id="fair-done"></div>
+    </section>
+
+    <!-- Station 6: the gambler's fallacy -->
+    <section class="screen" id="streak" hidden>
+      <h2>Slumpen minns inget <span class="count" id="streak-count"></span></h2>
+      <p class="question" id="streak-q"></p>
+      <div class="choices" id="streak-choices"></div>
+      <p class="feedback" id="streak-fb" aria-live="assertive"></p>
+      <div class="card" id="streak-lab" hidden>
+        <p class="task" id="streak-labtext"></p>
+        <div class="row center"><button class="secondary" id="streak-sim" type="button">Testa med simulering</button></div>
+        <p class="readout small" id="streak-res" aria-live="polite"></p>
+      </div>
+      <div class="row"><button class="primary" id="streak-next" type="button" hidden>Nästa</button></div>
+      <div id="streak-done"></div>
+    </section>
+
+    <!-- The final quiz -->
+    <section class="screen" id="quiz" hidden>
+      <h2>Slutprovet <span class="count" id="q-count"></span></h2>
+      <p class="question" id="q-text"></p>
+      <div class="choices" id="q-choices"></div>
+      <p class="feedback" id="q-fb" aria-live="assertive"></p>
+      <button class="primary" id="q-next" type="button" hidden>Nästa fråga</button>
+      <div id="q-done"></div>
+    </section>
+
+    <!-- For the teacher -->
+    <section class="screen" id="info" hidden>
+      <h2>Till läraren</h2>
+      <div class="card text">
+        <p><b>Slumplabbet</b> tränar sannolikhet i åk 7–9 genom experiment: eleverna simulerar tusentals försök, ser den relativa frekvensen närma sig sannolikheten och räknar sedan exakt med tabeller och träddiagram.</p>
+        <h3>Lgr22, matematik 7–9</h3>
+        <ul>
+          <li><b>MA.7-9.4.1</b> Sannolikhet och metoder för att beräkna sannolikhet i olika situationer. Bedömningar av risker och chanser utifrån datorsimuleringar och statistiskt material.</li>
+          <li><b>MA.7-9.4.2</b> Kombinatoriska principer och hur de kan användas i olika situationer.</li>
+          <li><b>MA.7-9.1.4</b> Matematiska lagar och regler samt deras användning vid beräkningar med tal i bråk-, decimal- och potensform.</li>
+        </ul>
+        <h3>Så kan du använda appen på en lektion</h3>
+        <ol>
+          <li>Starta med "Den hemliga påsen": låt eleverna gissa efter 10 försök och sedan efter 1 000 – jämför i helklass.</li>
+          <li>Låt paren göra "Två tärningar" och "Träddiagrammet" och förklara för varandra varför man multiplicerar längs en gren och adderar mellan grenar.</li>
+          <li>Avsluta med "Rättvist spel?" och "Slumpen minns inget" som diskussionsunderlag, och "Slutprovet" som en kort avstämning på slutet.</li>
+        </ol>
+        <p class="fine">Varje omgång har 4–8 uppgifter som slumpas om varje gång. Stjärnor sparas bara på enheten. Inget konto, ingen data lämnar enheten.</p>
+      </div>
+    </section>
+  </main>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
